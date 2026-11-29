@@ -128,61 +128,61 @@ again, which also deletes their port settings in UniFi.
 ## Migrating to Coolify
 
 `docker-compose.coolify.yml` is the same service for Coolify's Docker Compose
-build pack: passwords are Coolify environment variables, and configuration
-and state are bind mounts under `/srv/netgear-unifi` on the Coolify server.
+build pack, set up the way Coolify manages resources: passwords are Coolify
+environment variables, `switches.yaml` is a Coolify file mount edited in the
+dashboard, and the adoption state is a Coolify-managed volume
+(`<resource uuid>_state`). Nothing lives outside Coolify's resource directory.
 
 Requirements: the Coolify server is on the LAN with the same access as above,
-and Coolify can read this repository (a Git remote it is connected to, e.g. a
-private GitHub/Gitea repository with a deploy key).
+and Coolify can clone this repository (a public repository, or a private one
+with a deploy key or Git App).
 
-1. **Prepare the Coolify server** (as root), before the first deployment:
+1. **Create the resource**: New Resource → this repository → Build Pack
+   **Docker Compose**, Docker Compose Location `/docker-compose.coolify.yml`.
+   No domain is needed (the service has no web UI; the status endpoint stays
+   on `127.0.0.1:8098` of the server).
+2. **Environment Variables** (Coolify creates them from the compose file):
+   set `NETGEAR_GS308EV4_PASSWORD` and `NETGEAR_GS116EV2_PASSWORD` and turn
+   off *Available at Buildtime* for both; optionally `LOG_LEVEL` and
+   `UNIFI_INFORM_URL`. If you add a switch with another `password_env`, add a
+   matching line to the compose file.
+3. **Stop the old instance** and export its adoption state (step 1 of
+   *Moving to another host*). From here until step 6 the switches are offline
+   in UniFi.
+4. **Deploy once with the empty configuration.** Coolify creates the empty
+   `switches.yaml` and the volume; the service exits because the
+   configuration is empty, so it never informs without its state. Stop the
+   resource.
+5. **Import the state and the configuration** (on the Coolify server, as
+   root, with the resource stopped):
    ```sh
-   mkdir -p /srv/netgear-unifi/state
-   # copy config/switches.yaml here (contains no secrets)
-   cp switches.yaml /srv/netgear-unifi/switches.yaml
-   chmod 644 /srv/netgear-unifi/switches.yaml
-   ```
-2. **Carry over the adoption state.** On the old host, stop the service and
-   export the state (step 1 of *Moving to another host*), copy `state.tgz`
-   to the Coolify server, then:
-   ```sh
-   tar xzf state.tgz --numeric-owner -C /srv/netgear-unifi/state
-   chown -R 65532:65532 /srv/netgear-unifi/state   # the container's nonroot user
-   chmod 700 /srv/netgear-unifi/state
+   docker run --rm -v <resource uuid>_state:/data -v "$PWD":/backup alpine \
+     sh -c 'tar xzf /backup/state.tgz --numeric-owner -C /data && chown -R 65532:65532 /data && chmod 700 /data'
    rm state.tgz
    ```
-   For a fresh installation skip the copy but keep the `chown`.
-3. **Create the resource** in Coolify: New Resource → your repository →
-   Build Pack **Docker Compose**, Docker Compose Location
-   `/docker-compose.coolify.yml`. No domain is needed (the service has no
-   web UI; the status endpoint stays on `127.0.0.1:8098` of the server).
-4. **Environment Variables** (Coolify creates them from the compose file):
-   set `NETGEAR_GS308EV4_PASSWORD` and `NETGEAR_GS116EV2_PASSWORD`;
-   optionally `LOG_LEVEL` and `UNIFI_INFORM_URL`. If you add a switch with
-   another `password_env`, add a matching line to the compose file.
-5. **Make sure the old instance is stopped**, then deploy in Coolify. In the
-   deployment logs, expect `resuming adopted device from saved state` for
-   both switches; on the server, `curl -s 127.0.0.1:8098/status` shows both
-   connected.
-6. Remove the old installation: `docker compose down -v` on the old host.
+   Paste `config/switches.yaml` (no secrets) into the file mount on the
+   resource's **Persistent Storage** page. With writes enabled, set
+   `dry_run: true` for the first start.
+6. **Start the resource.** In the logs, expect `resuming adopted device from
+   saved state` for both switches; on the server,
+   `curl -s 127.0.0.1:8098/status` shows both connected. Check
+   `config_sync.last_plan`, then set `dry_run: false` in the file mount and
+   restart.
+7. Remove the old installation: `docker compose down -v` on the old host.
 
 Operating on Coolify: Restart/Stop/Redeploy in the resource's UI replace the
-`docker compose` commands above. Edit `/srv/netgear-unifi/switches.yaml` on
-the server, then restart the resource. Commands inside the container, e.g.
+`docker compose` commands above. Edit `switches.yaml` on the Persistent
+Storage page, then restart the resource. Commands inside the container, e.g.
 `netgear-unifi reset <id>`, go through Coolify's terminal or
-`docker exec <container> netgear-unifi ...` on the server.
-
-Not tested on a real Coolify instance. The compose file follows Coolify's
-documented Compose handling (environment variables from `${VAR}`, absolute
-bind mounts shown under Persistent Storage); check the first deployment's
-logs.
+`docker exec <container> netgear-unifi ...` on the server. Coolify can back
+up the `state` volume (Persistent Storage → volume backup).
 
 ## Removal
 
 1. UniFi Network → each emulated device → Settings → **Forget/Remove**.
 2. `docker compose down -v` (removes the container and adoption state
-   including the auth keys). On Coolify: delete the resource and
-   `/srv/netgear-unifi`.
+   including the auth keys). On Coolify: delete the resource with its
+   volumes.
 
 With writes disabled (the default) the NETGEAR switches need no cleanup:
 nothing on them was changed. With writes enabled they keep the last

@@ -62,7 +62,8 @@ All notable changes to this project are documented here. The format follows
   adopt, wait, forget, name, networks, port overrides); refuses non-test
   controllers.
 - `docker-compose.coolify.yml` for Coolify (passwords as Coolify variables,
-  config and state as bind mounts) and documented procedures for starting,
+  `switches.yaml` as a Coolify file mount, state as a Coolify-managed volume)
+  and documented procedures for starting,
   restarting, moving the installation with its adoption state, and migrating
   to Coolify.
 - Docker Compose deployment, disposable test-controller overlay,

@@ -4,9 +4,10 @@
 # Differences to docker-compose.yml:
 # - Passwords and options are Coolify environment variables (each ${VAR}
 #   below appears under the resource's Environment Variables) instead of .env.
-# - Configuration and adoption state are bind mounts under
-#   /srv/netgear-unifi on the Coolify server, so the state of an existing
-#   installation can be copied in before the first start.
+# - switches.yaml is a Coolify file mount: Coolify creates it empty and you
+#   edit it on the resource's Persistent Storage page.
+# - Adoption state is a Coolify-managed volume (Persistent Storage), named
+#   <resource uuid>_state on the server.
 services:
   netgear-unifi:
     build: .
@@ -19,7 +20,14 @@ services:
       NETGEAR_GS308EV4_PASSWORD: ${NETGEAR_GS308EV4_PASSWORD:?}
       NETGEAR_GS116EV2_PASSWORD: ${NETGEAR_GS116EV2_PASSWORD:?}
     volumes:
-      - /srv/netgear-unifi/switches.yaml:/config/switches.yaml:ro
-      - /srv/netgear-unifi/state:/data # adoption state incl. auth keys; owned by uid 65532
+      - type: bind
+        source: ./switches.yaml
+        target: /config/switches.yaml
+        read_only: true
+        is_directory: false
+      - state:/data # adoption state incl. controller auth keys
     ports:
       - "127.0.0.1:8098:8098" # read-only status endpoint
+
+volumes:
+  state:
