@@ -8,6 +8,7 @@
 #   edit it on the resource's Persistent Storage page.
 # - Adoption state is a Coolify-managed volume (Persistent Storage), named
 #   <resource uuid>_state on the server.
+# is_directory is a Coolify extension: plain `docker compose` rejects this file.
 services:
   netgear-unifi:
     build: .
