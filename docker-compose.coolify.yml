@@ -8,12 +8,15 @@
 #   edit it on the resource's Persistent Storage page.
 # - Adoption state is a Coolify-managed volume (Persistent Storage), named
 #   <resource uuid>_state on the server.
+# - The status page gets the domain set on the resource (port 8098) behind
+#   the forward-auth middleware tinyauth@file; drop that label without one.
 # is_directory is a Coolify extension: plain `docker compose` rejects this file.
 services:
   netgear-unifi:
     build: .
     restart: unless-stopped
     environment:
+      SERVICE_URL_NETGEAR_UNIFI_8098: # status page; the domain is set on the resource
       CONFIG_FILE: /config/switches.yaml
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       UNIFI_INFORM_URL: ${UNIFI_INFORM_URL:-} # empty = controller.inform_url from the config
@@ -27,8 +30,10 @@ services:
         read_only: true
         is_directory: false
       - state:/data # adoption state incl. controller auth keys
+    labels:
+      - coolify.traefik.middlewares=tinyauth@file
     ports:
-      - "127.0.0.1:8098:8098" # read-only status endpoint
+      - "127.0.0.1:8098:8098" # read-only status page and endpoint
 
 volumes:
   state:

@@ -97,7 +97,7 @@ func run(cfg *config.Config, statusAddr string) error {
 		wg.Go(func() { s.device.Run(ctx) })
 	}
 	if statusAddr != "" {
-		srv := statusServer(statusAddr, switches)
+		srv := statusServer(statusAddr, func() []switchStatus { return collectStatus(switches) })
 		wg.Go(func() {
 			if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 				slog.Error("status endpoint", "err", err)

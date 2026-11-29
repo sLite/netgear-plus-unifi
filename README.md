@@ -111,7 +111,8 @@ section (the virtual UniFi device). Unknown keys are errors.
 
 | Task | Command |
 |---|---|
-| Status: virtual device, switch telemetry, config sync | `curl -s 127.0.0.1:8098/status` |
+| Status page: per switch UniFi device, polling, config sync, ports (reloads every 10 s) | `http://127.0.0.1:8098/` |
+| Status as JSON | `curl -s 127.0.0.1:8098/status` |
 | Forget adoption state of one switch | `docker compose exec netgear-unifi netgear-unifi reset gs308ev4`, then restart the service |
 | Remove everything | remove the devices in UniFi (Settings → Devices → Forget), then `docker compose down -v` |
 | Change a port in the test controller | `go run ./cmd/unifi-testctl port MAC 4 native=3901 tagged=none name=lab` |

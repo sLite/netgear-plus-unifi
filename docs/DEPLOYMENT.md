@@ -30,8 +30,9 @@ hardware: adoption writes device records into the production UniFi database.
   to the switches and to the DR7 inform port `tcp/8080`.
 - The DR7 must accept informs from that host. This is the default on the LAN;
   check firewall rules if the host is in another VLAN.
-- No inbound ports are needed. The status endpoint is bound to
-  `127.0.0.1:8098`.
+- No inbound ports are needed. The status page (`/`) and endpoint
+  (`/status`) are bound to `127.0.0.1:8098`; they are read-only but show
+  serials and MACs, so publish them only behind a login.
 - **Run exactly one instance.** Two instances would inform the DR7 as the same
   devices, and the GS116Ev2 (one web session) would log one of them out on
   every poll.
@@ -83,7 +84,8 @@ All commands run in the repository directory.
 | Stop (logs out of both switches) | `docker compose stop` |
 | Start after a stop | `docker compose start` |
 | Logs | `docker compose logs -f netgear-unifi` |
-| Status: devices, switch telemetry, config sync | `curl -s 127.0.0.1:8098/status` |
+| Status page: devices, switch polling, config sync, ports | `http://127.0.0.1:8098/` |
+| Status as JSON | `curl -s 127.0.0.1:8098/status` |
 | Running state and health | `docker compose ps` |
 | Debug logging | `LOG_LEVEL=DEBUG` in `.env`, then `docker compose up -d` (recreates the container) |
 | UniFi device MACs | `docker compose exec netgear-unifi netgear-unifi ids` |
@@ -139,8 +141,12 @@ with a deploy key or Git App).
 
 1. **Create the resource**: New Resource → this repository → Build Pack
    **Docker Compose**, Docker Compose Location `/docker-compose.coolify.yml`.
-   No domain is needed (the service has no web UI; the status endpoint stays
-   on `127.0.0.1:8098` of the server).
+   For the status page, set a domain on the service (Coolify routes it to
+   port 8098 through `SERVICE_URL_NETGEAR_UNIFI_8098`). The compose file
+   attaches the forward-auth middleware `tinyauth@file`; remove that label
+   if the Coolify proxy has no such middleware, and leave the domain empty
+   to keep the page on `127.0.0.1:8098` of the server only. `/healthz` needs
+   no login for monitors.
 2. **Environment Variables** (Coolify creates them from the compose file):
    set `NETGEAR_GS308EV4_PASSWORD` and `NETGEAR_GS116EV2_PASSWORD` and turn
    off *Available at Buildtime* for both; optionally `LOG_LEVEL` and

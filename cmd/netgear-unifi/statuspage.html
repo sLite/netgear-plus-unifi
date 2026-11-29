@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="{{.RefreshSeconds}}">
+<title>NETGEAR → UniFi</title>
+<style>
+:root {
+  --bg: #f5f6f8; --card: #fff; --text: #1d2330; --muted: #6b7385; --line: #e3e6ec;
+  --ok: #1a7f45; --ok-bg: #e2f5ea; --warn: #8a5a00; --warn-bg: #fff1d6;
+  --bad: #b3261e; --bad-bg: #fde4e2; --mute-bg: #eceef2;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #11141a; --card: #1a1e26; --text: #e4e7ee; --muted: #8c93a3; --line: #2a303b;
+    --ok: #6fd69a; --ok-bg: #173826; --warn: #f2c26b; --warn-bg: #3a2e14;
+    --bad: #ff8a80; --bad-bg: #3f1c1a; --mute-bg: #262b35;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 24px 16px; background: var(--bg); color: var(--text);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 960px; margin: 0 auto; }
+header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 16px; }
+h1 { font-size: 20px; margin: 0; }
+h2 { font-size: 16px; margin: 0; }
+.muted { color: var(--muted); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+.head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; }
+.states { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 14px 0; }
+.state .label { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-weight: 600; font-size: 13px; }
+.ok { color: var(--ok); background: var(--ok-bg); }
+.warn { color: var(--warn); background: var(--warn-bg); }
+.bad { color: var(--bad); background: var(--bad-bg); }
+.muted.badge { background: var(--mute-bg); }
+.detail { font-size: 12px; color: var(--muted); }
+.error { color: var(--bad); font-size: 13px; margin: 6px 0; overflow-wrap: anywhere; }
+ul { margin: 6px 0; padding-left: 20px; }
+.table { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 5px 8px; border-top: 1px solid var(--line); white-space: nowrap; }
+th { font-size: 12px; color: var(--muted); font-weight: 600; border-top: 0; }
+td.num, th.num { text-align: right; }
+td.name { white-space: normal; }
+code { font-size: 12px; }
+a { color: inherit; }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>NETGEAR → UniFi</h1>
+  <span class="muted">updated {{.Generated}} · reloads every {{.RefreshSeconds}} s · <a href="status">JSON</a></span>
+</header>
+{{range .Switches}}
+<section class="card">
+  <div class="head">
+    <h2>{{.ID}}</h2>
+    <span class="muted">
+      {{with .Model}}{{.}}{{end}}{{with .Firmware}} · {{.}}{{end}}{{with .ManagementIP}} · <a href="http://{{.}}/">{{.}}</a>{{end}}
+      · UniFi {{.UniFiModel}} <code>{{.UniFiMAC}}</code>
+    </span>
+  </div>
+  <div class="states">
+    <div class="state"><div class="label">UniFi device</div>{{template "badge" .UniFi}}</div>
+    <div class="state"><div class="label">Switch polling</div>{{template "badge" .Polling}}</div>
+    <div class="state"><div class="label">Config sync</div>{{template "badge" .Sync}}
+      {{with .ProcessedCfg}}<div class="detail">cfgversion <code>{{.}}</code></div>{{end}}
+    </div>
+  </div>
+  {{with .PollError}}<div class="error">Polling: {{.}}</div>{{end}}
+  {{with .SyncError}}<div class="error">Sync: {{.}}</div>{{end}}
+  {{if and .DesiredCfg (ne .DesiredCfg .ProcessedCfg)}}<div class="detail">UniFi sent cfgversion <code>{{.DesiredCfg}}</code>, not processed yet</div>{{end}}
+  {{with .SyncPlan}}<div class="detail">Last plan:</div><ul>{{range .}}<li><code>{{.}}</code></li>{{end}}</ul>{{end}}
+  {{with .SyncWarnings}}<div class="detail">Warnings:</div><ul>{{range .}}<li>{{.}}</li>{{end}}</ul>{{end}}
+  {{if .Ports}}
+  <div class="table">
+  <table>
+    <thead><tr><th class="num">Port</th><th>Name</th><th>Link</th><th>Speed</th><th class="num">RX</th><th class="num">TX</th><th class="num">CRC errors</th></tr></thead>
+    <tbody>
+    {{range .Ports}}
+      <tr>
+        <td class="num">{{.Index}}</td>
+        <td class="name">{{.Name}}</td>
+        <td><span class="badge {{.Link.Tone}}">{{.Link.Label}}</span></td>
+        <td>{{.Speed}}</td>
+        <td class="num">{{.RX}}</td>
+        <td class="num">{{.TX}}</td>
+        <td class="num">{{if .CRCBad}}<span class="badge bad">{{.CRC}}</span>{{else}}{{.CRC}}{{end}}</td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table>
+  </div>
+  {{else}}
+  <p class="muted">No port data yet.</p>
+  {{end}}
+</section>
+{{else}}
+<p class="muted">No switches enabled.</p>
+{{end}}
+</main>
+</body>
+</html>
+{{define "badge"}}<span class="badge {{.Tone}}">{{.Label}}</span>{{with .Detail}}<div class="detail">{{.}}</div>{{end}}{{end}}

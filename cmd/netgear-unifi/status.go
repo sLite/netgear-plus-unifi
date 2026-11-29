@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -20,19 +21,33 @@ type switchStatus struct {
 	ConfigSync provision.Status `json:"config_sync"`
 }
 
+// statusCollector returns the current state of every switch.
+type statusCollector func() []switchStatus
+
+func collectStatus(switches []*managedSwitch) []switchStatus {
+	out := make([]switchStatus, 0, len(switches))
+	for _, s := range switches {
+		out = append(out, switchStatus{
+			ID: s.id, Device: s.device.Status(), Source: s.poller.Status(), ConfigSync: s.poller.ConfigStatus(),
+		})
+	}
+	return out
+}
+
 // statusServer exposes the state of every switch for operators and health
-// checks. It is read-only and reveals no keys or passwords.
-func statusServer(addr string, switches []*managedSwitch) *http.Server {
+// checks: an HTML page at /, JSON at /status. It is read-only and reveals no
+// keys or passwords.
+func statusServer(addr string, collect statusCollector) *http.Server {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /status", func(w http.ResponseWriter, _ *http.Request) {
-		out := make([]switchStatus, 0, len(switches))
-		for _, s := range switches {
-			out = append(out, switchStatus{
-				ID: s.id, Device: s.device.Status(), Source: s.poller.Status(), ConfigSync: s.poller.ConfigStatus(),
-			})
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		if err := renderStatusPage(w, collect(), time.Now()); err != nil {
+			slog.Error("status page", "err", err)
 		}
+	})
+	mux.HandleFunc("GET /status", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"switches": out})
+		_ = json.NewEncoder(w).Encode(map[string]any{"switches": collect()})
 	})
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok\n")) })
 	return &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}

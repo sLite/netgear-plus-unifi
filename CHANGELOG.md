@@ -56,7 +56,10 @@ All notable changes to this project are documented here. The format follows
 - Mock switches (link flapping, failure injection, in-memory writes) for
   development without hardware.
 - Status endpoint (`127.0.0.1:8098/status`): virtual device, switch
-  telemetry and config sync per switch. DEBUG logs of every switch request
+  telemetry and config sync per switch. A status page at `/` shows the same
+  per switch (UniFi device, polling, config sync with plan, warnings and
+  errors, ports with link, speed, rates and CRC errors) and reloads every
+  10 s. On Coolify it gets a domain behind the forward-auth middleware. DEBUG logs of every switch request
   (no cookies or passwords) and of the redacted configuration UniFi sends.
 - `cmd/unifi-testctl`: drives a disposable test controller (devices, ports,
   adopt, wait, forget, name, networks, port overrides); refuses non-test
