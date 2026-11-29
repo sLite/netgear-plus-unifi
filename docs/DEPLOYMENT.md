@@ -152,7 +152,12 @@ with a deploy key or Git App).
 4. **Deploy once with the empty configuration.** Coolify creates the empty
    `switches.yaml` and the volume; the service exits because the
    configuration is empty, so it never informs without its state. Stop the
-   resource.
+   resource. Coolify records the mounts when the resource is created and
+   does not update them on later deployments: if Persistent Storage shows
+   `/config/switches.yaml` as a directory (the log says `is a directory`),
+   or lists mounts from an older compose file, delete those entries and add
+   a file mount with destination `/config/switches.yaml` and source path
+   `/data/coolify/applications/<resource uuid>/switches.yaml`.
 5. **Import the state and the configuration** (on the Coolify server, as
    root, with the resource stopped):
    ```sh
